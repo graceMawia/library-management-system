@@ -3,11 +3,14 @@ import {
   Post,
   Body,
   Get,
-  UseGuards,
+  Patch,
+  Param,
+  ParseIntPipe,
 } from '@nestjs/common';
 
 import { BorrowRequestsService } from './borrow-requests.service';
 import { CreateBorrowRequestDto } from './dto/create-borrow-request.dto';
+import { UpdateBorrowRequestDto } from './dto/update-borrow-request.dto';
 
 @Controller('borrow-requests')
 export class BorrowRequestsController {
@@ -24,5 +27,13 @@ export class BorrowRequestsController {
   @Get()
   findAll() {
     return this.borrowRequestsService.findAll();
+  }
+
+  @Patch(':id')
+  updateStatus(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UpdateBorrowRequestDto,
+  ) {
+    return this.borrowRequestsService.updateStatus(id, dto);
   }
 }

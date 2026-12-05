@@ -1,9 +1,15 @@
 import {
   Injectable,
   NotFoundException,
+  ConflictException,
+  BadRequestException,
 } from '@nestjs/common';
+
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateBorrowRequestDto } from './dto/create-borrow-request.dto';
+import { UpdateBorrowRequestDto } from './dto/update-borrow-request.dto';
+import { BorrowStatus } from '@prisma/client';
+import { calculateFine } from './fine-calculator';
 
 @Injectable()
 export class BorrowRequestsService {
@@ -19,7 +25,7 @@ export class BorrowRequestsService {
     }
 
     if (book.availableCopies < 1) {
-      throw new NotFoundException('No available copies of this book');
+      throw new ConflictException('No available copies of this book');
     }
 
     return this.prisma.borrowRequest.create({
@@ -41,12 +47,7 @@ export class BorrowRequestsService {
     });
   }
 
-  async updateStatus(
-    id: number,
-    status: 'APPROVED' | 'BORROWED' | 'RETURNED' | 'OVERDUE' | 'CANCELLED',
-    dueDate?: Date,
-    returnDate?: Date,
-  ) {
+  async updateStatus(id: number, dto: UpdateBorrowRequestDto) {
     const request = await this.prisma.borrowRequest.findUnique({
       where: { id },
     });
@@ -55,10 +56,22 @@ export class BorrowRequestsService {
       throw new NotFoundException('Borrowing request not found');
     }
 
+    const dueDate = dto.dueDate
+      ? new Date(dto.dueDate)
+      : request.dueDate;
+
+    const returnDate = dto.returnDate
+      ? new Date(dto.returnDate)
+      : new Date();
+
     let fineAmount = request.fineAmount;
 
-    if (status === 'RETURNED' && dueDate && returnDate) {
-      const { calculateFine } = await import('./fine-calculator');
+    if (dto.status === BorrowStatus.RETURNED) {
+      if (!dueDate) {
+        throw new BadRequestException(
+          'A due date is required before returning a book',
+        );
+      }
 
       fineAmount = calculateFine(dueDate, returnDate, 10);
     }
@@ -66,10 +79,11 @@ export class BorrowRequestsService {
     return this.prisma.borrowRequest.update({
       where: { id },
       data: {
-        status,
-        dueDate,
-        returnDate,
-        fineAmount,
+        status: dto.status,
+        ...(dto.dueDate ? { dueDate } : {}),
+        ...(dto.status === BorrowStatus.RETURNED
+          ? { returnDate, fineAmount }
+          : {}),
       },
     });
   }
