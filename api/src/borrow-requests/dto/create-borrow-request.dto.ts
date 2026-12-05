@@ -1,7 +1,16 @@
-import { IsInt, Min } from 'class-validator';
+import { IsInt, Min, IsDateString, Matches } from 'class-validator';
 
-export class CreateBorrowRequestDto {
+export class CreateBookingDto {
   @IsInt()
   @Min(1)
-  bookId: number;
+  spaceId: number;
+
+  @IsDateString()
+  date: string;
+
+  @Matches(/^([01]\d|2[0-3]):[0-5]\d$/)
+  startTime: string;
+
+  @Matches(/^([01]\d|2[0-3]):[0-5]\d$/)
+  endTime: string;
 }
